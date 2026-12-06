@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V2 Mod Kit</title>
+<style>
+  :root{--bg:#0c0d10;--pan:#14161b;--line:#24272f;--txt:#e8e9ee;--dim:#8a8f9c;--red:#e5484d;--grn:#3fb950}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;padding:18px;max-width:760px;margin:0 auto}
+  h1{font-size:19px;letter-spacing:.06em;margin:0 0 4px}
+  .sub{color:var(--dim);font-size:12px;letter-spacing:.05em;text-transform:uppercase;margin-bottom:22px}
+  .pan{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:16px;margin:0 0 14px}
+  label{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-bottom:8px}
+  select{width:100%;background:#0a0b0e;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:13px;font:inherit;font-size:15px}
+  button{font:inherit;font-size:14px;letter-spacing:.05em;text-transform:uppercase;border-radius:8px;border:1px solid var(--line);background:#1b1e25;color:var(--txt);padding:14px 16px;cursor:pointer;width:100%;margin-top:10px}
+  button:active{transform:translateY(1px)}
+  button.go{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+  button.a{background:#1b1e25;text-align:left}
+  a{color:#7ab7ff}
+  .step{border-left:2px solid var(--line);padding:0 0 0 14px;margin:0 0 16px}
+  .step b{color:var(--red);font-size:11px;letter-spacing:.12em;display:block;margin-bottom:4px}
+  .tag{display:inline-block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:3px 7px;border-radius:4px;border:1px solid var(--line);color:var(--dim);margin-right:6px}
+  .tag.ok{color:var(--grn);border-color:#1d3d26}
+  .tag.no{color:var(--red);border-color:#4a2124}
+  .mono{background:#0a0b0e;border:1px solid var(--line);border-radius:6px;padding:10px;font-size:13px;word-break:break-all;color:#c9f0d2}
+  .warn{font-size:12px;color:var(--dim);border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+  .hide{display:none}
+  h2{font-size:14px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 12px;color:var(--dim)}
+</style>
+</head>
+<body>
+
+<h1>V2 MOD KIT</h1>
+<div class="sub">HAC-001(-01) &middot; Mariko &middot; patched bootrom</div>
+
+<div class="pan">
+  <label for="fw">Step 1 &mdash; your system firmware</label>
+  <select id="fw">
+    <option value="">Settings &rarr; System &rarr; System Update &mdash; pick yours</option>
+    <option value="old">1.0.0 &ndash; 4.1.0</option>
+    <option value="mid">4.2.0 &ndash; 19.0.1</option>
+    <option value="new">20.0.0 &ndash; 23.0.1</option>
+    <option value="latest">23.5.0 or newer</option>
+  </select>
+  <button class="go" id="go">Route my console</button>
+</div>
+
+<div class="pan">
+  <label>Step 0 &mdash; confirm it is actually patched</label>
+  <div style="font-size:13px;color:var(--dim)">
+    Most V2s are. But a jig only shows a yellow "possibly patched" warning, so verify the serial before spending money.
+  </div>
+  <button class="a" onclick="win('https://ismyswitchpatched.com/')">Open serial lookup &rarr;</button>
+</div>
+
+<div id="out"></div>
+
+<div class="warn">
+  V2 has no browser exploit. Any page claiming a one-click V2 softmod is either selling PegaScape (4.1.0 only) or selling a chip. Full CFW on a V2 means soldered hardware, always.
+</div>
+
+<script>
+function win(u){ window.open(u,'_blank'); }
+
+function copy(txt, btn){
+  var ta=document.createElement('textarea');
+  ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); btn.textContent='Copied'; }
+  catch(e){ btn.textContent='Select the box above'; }
+  document.body.removeChild(ta);
+  setTimeout(function(){ btn.textContent='Copy'; },1600);
+}
+
+function block(t){
+  var d=document.createElement('div');
+  d.className='mono'; d.textContent=t;
+  return d;
+}
+
+function copyBtn(txt){
+  var b=document.createElement('button');
+  b.className='a'; b.textContent='Copy';
+  b.onclick=function(){ copy(txt,b); };
+  return b;
+}
+
+function step(n,title,html){
+  var d=document.createElement('div');
+  d.className='step';
+  d.innerHTML='<b>'+n+'</b>'+html;
+  return d;
+}
+
+function link(u,label){
+  var b=document.createElement('button');
+  b.className='a'; b.textContent=label+' \u2192';
+  b.onclick=function(){ win(u); };
+  return b;
+}
+
+function panel(title,tags,children){
+  var p=document.createElement('div'); p.className='pan';
+  if(title){ var h=document.createElement('h2'); h.textContent=title; p.appendChild(h); }
+  if(tags){ var t=document.createElement('div'); t.style.marginBottom='14px'; t.innerHTML=tags; p.appendChild(t); }
+  for(var i=0;i<children.length;i++){ p.appendChild(children[i]); }
+  return p;
+}
+
+function render(){
+  var v=document.getElementById('fw').value;
+  var out=document.getElementById('out');
+  out.innerHTML='';
+  if(!v){ return; }
+
+  if(v==='old'){
+    var dns='163.172.181.170';
+    out.appendChild(panel('Route: PegaScape / Caffeine',
+      '<span class="tag ok">no hardware</span><span class="tag ok">gives real CFW</span>',
+      [
+        step('01','Block Nintendo first',
+          'System Settings &rarr; Internet &rarr; Internet Settings &rarr; your network &rarr; Change Settings &rarr; DNS Settings &rarr; Primary DNS. Enter this exactly. Never let it touch stock DNS, or a forced update burns the exploit permanently.'),
+        block(dns),
+        copyBtn(dns),
+        step('02','Run a connection test',
+          'Back out and select "Test Connection". The captive portal opens on its own and loads PegaScape.'),
+        step('03','Press Caffeine',
+          'On 4.0.1 and 4.1.0 the spinner freezes and it can take 45 seconds. Let it sit, do not touch anything. On 3.0.0 and below the equivalent is Nereba.'),
+        step('04','It reboots into your payload',
+          'Point it at hekate, boot Atmosph\u00e8re, then build an emuMMC immediately and keep sysMMC stock on 4.1.0.'),
+        link('https://pegascape.sdsetup.com/','Open PegaScape'),
+        link('https://switch.homebrew.guide/hacking/caffeine','Full Caffeine guide'),
+        link('https://switch.hacks.guide/','NH Switch Guide')
+      ]));
+  }
+
+  if(v==='mid'){
+    out.appendChild(panel('Route: chip only, or CivSwitch if you update',
+      '<span class="tag no">no software entry</span><span class="tag no">no CFW without hardware</span>',
+      [
+        step('01','Nothing here is one-click',
+          '4.2.0 through 19.x sits between the dead browser exploit and the CivSwitch floor of 20.x. There is no software route on this firmware.'),
+        step('02','Two choices',
+          'Solder an RP2040 Picofly for full Atmosph\u00e8re and backups. Or update to 20.0.0+ and use the Civ 7 cart exploit for userland only.'),
+        link('https://github.com/Gezine/CivSwitch','CivSwitch repo'),
+        link('https://switch.hacks.guide/','NH Switch Guide (chip path)')
+      ]));
+  }
+
+  if(v==='new'){
+    out.appendChild(panel('Route: CivSwitch',
+      '<span class="tag ok">no soldering</span><span class="tag no">userland only</span>',
+      [
+        step('01','Get the right cartridge',
+          'Physical Switch 1 Civilization VII, version 1.0.0 on the cart. Cart media is fixed, so any sealed copy at that revision is valid. Balatro 1.0.1f works the same way if that is easier to find.'),
+        step('02','Do not update past 23.0.1 yet',
+          '23.5.0 killed the FS escalation. The chat entry itself still fires, but you lose file-system access.'),
+        step('03','Fire the payload',
+          'Host a local multiplayer lobby in game, then push the chat payload from a PC script or an RP2040 running PicoSwitch firmware.'),
+        step('04','Make it permanent',
+          'Run the installer to write the modified save. After that each boot is just Load Game.'),
+        step('05','What you get',
+          'JS payloads, save backup and restore, cheat menus. No Atmosph\u00e8re, no game installs.'),
+        link('https://github.com/Gezine/CivSwitch','CivSwitch repo')
+      ]));
+  }
+
+  if(v==='latest'){
+    out.appendChild(panel('Route: CivSwitch, degraded',
+      '<span class="tag ok">still fires</span><span class="tag no">no FS access</span>',
+      [
+        step('01','The chat entry survives',
+          '23.5.0 patched the file-system bug, not the chat XSS. You keep JS execution inside the game.'),
+        step('02','You lose',
+          'Console file-system read and write. No save extraction, no persistent trigger via save writes.'),
+        step('03','Verdict',
+          'On 23.5.0+ the cart exploit is a toy. If you want the console actually modded, chip it.'),
+        link('https://github.com/Gezine/CivSwitch','CivSwitch repo')
+      ]));
+  }
+
+  out.appendChild(panel('The one that actually works',
+    '<span class="tag ok">full CFW</span><span class="tag ok">permanent</span>',
+    [
+      step('CHIP','RP2040 Picofly + V2 flex',
+        'V2 is the easiest Mariko install: the eMMC is on its own board so DAT0 taps at the connector. ~$10&ndash;20 in parts, $50&ndash;120 to have it soldered. Dump eMMC, BOOT0 and BOOT1 on first boot, then live in emuMMC.'),
+      link('https://switch.hacks.guide/','NH Switch Guide')
+    ]));
+}
+
+document.getElementById('go').onclick=render;
+</script>
+</body>
+</html>
